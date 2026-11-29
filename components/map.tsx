@@ -1,0 +1,9 @@
+"use client";
+import { useEffect, useRef, useState } from "react"; import { Lot } from "@/lib/types"; import { MapPinned } from "lucide-react";
+export function ParkingMap({lots,selected,onSelect}:{lots:Lot[];selected?:string;onSelect:(id:string)=>void}){
+ const ref=useRef<HTMLDivElement>(null); const mapRef=useRef<import("mapbox-gl").Map|null>(null); const [missing,setMissing]=useState(false);
+ useEffect(()=>{const token=process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;if(!token){setMissing(true);return} let alive=true;(async()=>{const mapboxgl=(await import("mapbox-gl")).default;if(!alive||!ref.current)return;mapboxgl.accessToken=token;const map=new mapboxgl.Map({container:ref.current,style:"mapbox://styles/mapbox/light-v11",center:[-123.1207,49.2827],zoom:12.2});map.addControl(new mapboxgl.NavigationControl(),"bottom-right");mapRef.current=map;lots.forEach(l=>{const el=document.createElement("button");el.className="map-marker";el.textContent=`$${l.price.toFixed(2)}`;el.onclick=()=>onSelect(l.id);new mapboxgl.Marker({element:el}).setLngLat([l.lng,l.lat]).addTo(map)});})();return()=>{alive=false;mapRef.current?.remove()}},[]);// eslint-disable-line react-hooks/exhaustive-deps
+ useEffect(()=>{if(!selected)return;const l=lots.find(x=>x.id===selected);if(l)mapRef.current?.flyTo({center:[l.lng,l.lat],zoom:15})},[selected,lots]);
+ if(missing)return <div className="map-fallback"><div className="fake-streets"/><MapPinned/><h3>Map ready to connect</h3><p>Add your Mapbox token to display the live interactive map. List search remains fully functional.</p><code>NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN</code>{lots.slice(0,7).map((l,i)=><button key={l.id} style={{left:`${12+(i*17)%72}%`,top:`${18+(i*23)%66}%`}} className={selected===l.id?"fallback-pin active":"fallback-pin"} onClick={()=>onSelect(l.id)}>${l.price.toFixed(2)}</button>)}</div>;
+ return <div ref={ref} className="map" aria-label="Interactive parking map"/>;
+}
