@@ -1,0 +1,1 @@
+export default function Terms(){return <main className="legal"><h1>Terms of service</h1><p>This hackathon prototype uses fictional demonstration inventory and simulated payments. It is not a live parking service.</p></main>}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./dashboard.css";
+import "./trust.css";
 import { AppProvider } from "@/lib/store";
 import { Header } from "@/components/header";
 

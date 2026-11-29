@@ -1,11 +1,6 @@
 import { Lot } from "./types";
 
-const photos = [
-  "https://images.unsplash.com/photo-1590674899484-d5640e854abe?auto=format&fit=crop&w=900&q=80",
-  "https://images.unsplash.com/photo-1506521781263-d8422e82f27a?auto=format&fit=crop&w=900&q=80",
-  "https://images.unsplash.com/photo-1573348722427-f1d6819fdf98?auto=format&fit=crop&w=900&q=80",
-  "https://images.unsplash.com/photo-1545179605-1296651e9d43?auto=format&fit=crop&w=900&q=80",
-];
+const photos = ["/parking/entrance.jpg","/parking/overview.jpg","/parking/spaces.jpg"];
 const raw = [
   ["Harbour Health Parking","Medical office","1285 W Pender St","Coal Harbour",49.2885,-123.1227,2.45,18,12,true,true,true],
   ["Yaletown Studio Lot","Corporate office","1055 Mainland St","Yaletown",49.2755,-123.1192,2.10,12,7,true,true,false],
@@ -37,7 +32,7 @@ const raw = [
 export const seedLots: Lot[] = raw.map((r, i) => ({
   id: `lot-${i + 1}`, name: r[0], category: r[1], address: `${r[2]}, Vancouver, BC`, neighborhood: r[3], lat: r[4], lng: r[5],
   price: r[6], previousPrice: Math.max(1.5, Number(r[6]) - .2), capacity: r[7], available: r[8], covered: r[9], gated: r[10], accessible: r[11],
-  verified: true, published: true, image: photos[i % photos.length], demand: i % 4 === 0 ? "High" : i % 3 === 0 ? "Low" : "Moderate", pricingSource: "Fallback",
+  verified: true, published: true, image: photos[i % photos.length], photos:[photos[i%3],photos[(i+1)%3],photos[(i+2)%3],photos[i%3],photos[(i+1)%3]], lighting:i%5!==0, rating:i%7===0?null:Number((4.1+(i%8)*.1).toFixed(1)), reviewCount:i%7===0?0:8+(i*7)%64, demand: i % 4 === 0 ? "High" : i % 3 === 0 ? "Low" : "Moderate", pricingSource: "Fallback",
   description: "A secure commercial parking lot made available outside normal business hours. Reserve a guaranteed space—no need to find a numbered stall.",
   instructions: "Enter from the lane, follow Vacante signs, and park in any space marked for visitor use.",
   privateInstructions: r[10] ? "Your permit includes a temporary gate access code: 4821#. Do not share it." : "Display your digital permit if requested.",

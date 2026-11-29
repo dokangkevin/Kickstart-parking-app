@@ -1,0 +1,1 @@
+export default function Privacy(){return <main className="legal"><h1>Privacy policy</h1><p>Demo information remains in this browser. Connected-mode privacy terms will be provided before production launch.</p></main>}

@@ -18,6 +18,8 @@ Open `http://localhost:3000`. No credentials are required for demo mode. Use the
 
 Demo data is stored in browser `localStorage`, so changes are shared across roles in that browser. It is not a real multi-user database. Clear the `vacante-state` key to reset it.
 
+Uploaded demo images and private verification files use IndexedDB instead of base64 localStorage. They remain local to the current browser and are never presented as real cloud uploads.
+
 ## External integrations
 
 Copy `.env.example` to `.env.local` and add only the services you intend to use.
@@ -41,6 +43,16 @@ supabase db seed
 
 The schema in `supabase/migrations` contains marketplace records, RLS foundations, indexes, currency-in-cents fields, and an atomic reservation function that locks the lot and checks peak concurrent occupancy. Private documents should use a private Storage bucket with short-lived signed URLs. The current UI runs in explicit demo mode; wiring the repository adapter to Supabase Auth and these tables is remaining connected-mode work.
 
+### Future Auth0 authentication
+
+Authentication is isolated behind `lib/auth.ts`. Demo mode uses fictional identities; the future connected adapter is reserved for Auth0 Universal Login while Supabase remains the application database and storage layer. Auth0 is **not connected in this prototype**.
+
+The planned integration targets `@auth0/nextjs-auth0` v4 and uses `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET`, `AUTH0_SECRET`, and `APP_BASE_URL`. Create an Auth0 **Regular Web Application**, configure `http://localhost:3000/auth/callback` as a local callback URL, and `http://localhost:3000` as a local logout URL. Add equivalent stable production URLs for Vercel; preview hosts may be inferred when their callbacks are explicitly allowed in Auth0.
+
+In Auth0, create application roles/permissions for `driver`, `business`, and `admin`. Public signup may select only driver or business. Administrator roles must be assigned through trusted administrative tooling and validated server-side. Map the immutable Auth0 `sub` claim—not email—to `profiles.external_subject_id`; use a trusted server exchange to mint Supabase-compatible claims and continue enforcing row-level security. Authentication never implies business verification.
+
+When connected mode is implemented, install the Auth0 SDK, add its server client and Next.js proxy, change `NEXT_PUBLIC_AUTH_MODE` to `auth0`, and redirect sign-in, password reset, MFA, and account security actions to Universal Login. Never expose `AUTH0_CLIENT_SECRET` or `AUTH0_SECRET` to client code.
+
 ## Tests and production build
 
 ```bash
@@ -62,8 +74,8 @@ The Playwright suite covers public search, simulated booking, and private admin 
 ## Architecture and limitations
 
 - Next.js App Router, TypeScript, responsive CSS, Lucide, Recharts, Mapbox GL, Supabase SQL, and Playwright.
-- Twenty-five explicitly fictional Vancouver listings with realistic coordinates and rolling reservation dates.
+- Twenty-five explicitly fictional Vancouver listings with realistic coordinates, locally bundled AI-generated commercial-parking imagery, seeded demonstration reviews, and rolling reservation dates.
 - Simulated payment only; no card fields or real money collection.
 - Availability is decremented and released in demo state. The database function provides atomic capacity enforcement for connected mode; complete operating-hours and DST validation should be added to the transaction before production.
-- Recurring reservation creation, real file upload, Mapbox geocoding/directions, settlement jobs, notifications, and full Supabase repository wiring remain production work.
+- Real Supabase Storage upload, Auth0 tenant wiring, recurring reservation creation, Mapbox geocoding/directions, settlement jobs, notifications, and full Supabase repository wiring remain production work.
 - External services are not claimed as tested unless valid credentials are supplied locally.
