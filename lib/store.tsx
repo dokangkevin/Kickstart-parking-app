@@ -8,7 +8,7 @@ import { dataMode, DataMode } from "./data-mode";
 import { ConnectedAppProvider } from "./supabase/provider";
 
 export type State = {
-  dataMode:DataMode;connectionError?:string;ownedLotIds:string[];launchMode:"private"|"public";setLaunchMode:(mode:"private"|"public")=>void|Promise<void>;
+  dataMode:DataMode;connectionError?:string;refresh?:()=>Promise<void>;ownedLotIds:string[];launchMode:"private"|"public";setLaunchMode:(mode:"private"|"public")=>void|Promise<void>;
   role: Role; setRole:(r:Role)=>void; lots:Lot[]; setLots:React.Dispatch<React.SetStateAction<Lot[]>>;
   favorites:string[]; toggleFavorite:(id:string)=>void; vehicles:Vehicle[]; addVehicle:(v:VehicleInput)=>Vehicle;editVehicle:(id:string,v:VehicleInput)=>void;removeVehicle:(id:string)=>void;setDefaultVehicle:(id:string)=>void;
   reservations:Reservation[]; book:(r:Omit<Reservation,"id"|"createdAt">,paymentProof?:unknown)=>Reservation|Promise<Reservation>; cancel:(id:string)=>void; availability:(lotId:string,start:Date,end:Date)=>ReturnType<typeof checkAvailability>;availabilitySnapshot:(start:Date,end:Date)=>Promise<Record<string,{available:boolean;remaining:number;reason:string}>>;

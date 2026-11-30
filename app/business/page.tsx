@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { PricingControls } from "@/components/pricing-controls";
 import { BarChart, Bar, ResponsiveContainer, XAxis, Tooltip } from "recharts";
 import {
   Building2,
@@ -513,16 +514,18 @@ export default function Business() {
             environment uses the deterministic fallback unless a server-side
             Gemini key is configured.
           </p>
-          <button
-            className="button"
-            onClick={recalculate}
-            disabled={recalc || !mine.length}
-          >
-            <Sparkles />
-            {recalc ? "Calculating…" : "Recalculate AI Pricing"}
-          </button>
+          {dataMode === "demo" && (
+            <button
+              className="button"
+              onClick={recalculate}
+              disabled={recalc || !mine.length}
+            >
+              <Sparkles />
+              {recalc ? "Calculating…" : "Recalculate AI Pricing"}
+            </button>
+          )}
         </div>
-        <div className="pricing-list">
+        {dataMode === "supabase" ? <PricingControls lots={mine} /> : <div className="pricing-list">
           {mine.map((l) => (
             <article key={l.id}>
               <div>
@@ -537,7 +540,7 @@ export default function Business() {
               </div>
             </article>
           ))}
-        </div>
+        </div>}
       </section>
     </DashboardShell>
   );
