@@ -269,3 +269,31 @@ npm run build
 ```
 
 Also add the existing `NEXT_PUBLIC_DATA_MODE`, Supabase public URL/publishable key, simulated-payment secret, Photon, and BC geocoder variables described above. Set `APP_BASE_URL` to the final HTTPS origin once Vercel assigns one, add `https://YOUR_DOMAIN/auth/callback` in Supabase Auth, and create the Stripe webhook only after the domain exists. Run `npx vercel --prod` and any Git commit/push commands only after explicit authorization.
+
+## Business onboarding and document review
+
+Migration `202611290008_business_engine.sql` adds resumable business drafts, complete listing submissions, private verification-document metadata, administrator decision history, and atomic/idempotent business listing creation. It keeps verification files in the private `business-verification` bucket; owners and administrators receive short-lived signed URLs only after server and RLS authorization. Final listing approval requires both mandatory documents, verified coordinates, and entrance, overview, and individual-space photographs.
+
+Apply this pending migration without resetting the linked project:
+
+```bash
+npx supabase migration list
+npx supabase db push --dry-run
+npx supabase db push
+```
+
+After applying it, test with separate business and administrator accounts: submit onboarding, leave and resume the saved draft, request a replacement document from the administrator review page, upload the replacement from the business dashboard, and approve the listing. A driver or unrelated business must receive no verification-document rows or signed URLs.
+
+## Driver discovery and vehicles
+
+Migration `202611290009_driver_experience.sql` adds one default vehicle per driver and server-authorized vehicle create, edit, default, and delete operations. Vehicle deletion is rejected when the vehicle is referenced by a reservation. Existing favorite, review, listing, and reservation RLS policies remain active.
+
+Connected search reads only rows permitted by listing RLS and presents only published listings in marketplace results. Prices, photographs, amenities, business hours, visible review averages, and geographic coordinates come from Supabase. Availability is read from `get_available_lots`; if that call fails, the interface does not claim that spaces are available.
+
+Apply all pending migrations without resetting the project:
+
+```bash
+npx supabase migration list
+npx supabase db push --dry-run
+npx supabase db push
+```

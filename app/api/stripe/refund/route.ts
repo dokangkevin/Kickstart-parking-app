@@ -13,7 +13,7 @@ export async function POST(request:Request){
   if(reservation.error)return NextResponse.json({error:reservation.error.message},{status:404});
   if(reservation.data.status==="cancelled")return NextResponse.json({refundedCents:reservation.data.refunded_cents,duplicate:true});
   if(!["confirmed","active"].includes(reservation.data.status))return NextResponse.json({error:"Reservation cannot be cancelled."},{status:409});
-  const payments=await supabase.from("stripe_transactions").select("*").eq("reservation_id",reservation.data.id).in("kind",["payment","balance"]).eq("status","succeeded").order("created_at",{ascending:false});
+  const payments=await supabase.from("stripe_transactions").select("*").eq("reservation_id",reservation.data.id).in("kind",["payment","balance","adjustment"]).eq("status","succeeded").order("created_at",{ascending:false});
   if(payments.error)return NextResponse.json({error:payments.error.message},{status:500});
   const paid=(payments.data||[]).reduce((s,row)=>s+Number(row.amount_cents),0);const early=new Date(reservation.data.starts_at).getTime()-Date.now()>=2*60*60*1000;let remainingRefund=Math.max(0,early?paid:paid-Number(reservation.data.deposit_cents));const totalRefund=remainingRefund;
   const stripe=getStripe(),service=getServiceSupabase();

@@ -27,8 +27,8 @@ export async function POST(request:Request){
    const session=event.data.object as Stripe.Checkout.Session;
    if(session.payment_status!=="paid")throw new Error("Checkout is not paid.");
    if(session.currency!=="cad")throw new Error("Unexpected payment currency.");
-   const detail=await paymentDetails(session);const isBalance=session.metadata?.payment_kind==="balance";
-   const result=isBalance?await db.rpc("confirm_stripe_balance",{p_reservation:session.metadata?.vacante_reservation_id,p_session:session.id,p_payment_intent:detail.intentId,p_charge:detail.chargeId,p_transfer:detail.transferId,p_amount:session.amount_total,p_currency:session.currency}):await db.rpc("confirm_stripe_reservation",{p_session:session.id,p_payment_intent:detail.intentId,p_charge:detail.chargeId,p_transfer:detail.transferId,p_amount:session.amount_total,p_currency:session.currency});
+   const detail=await paymentDetails(session);const kind=session.metadata?.payment_kind;
+   const result=kind==="balance"?await db.rpc("confirm_stripe_balance",{p_reservation:session.metadata?.vacante_reservation_id,p_session:session.id,p_payment_intent:detail.intentId,p_charge:detail.chargeId,p_transfer:detail.transferId,p_amount:session.amount_total,p_currency:session.currency}):kind==="extension"?await db.rpc("confirm_stripe_extension",{p_session:session.id,p_payment_intent:detail.intentId,p_charge:detail.chargeId,p_transfer:detail.transferId,p_amount:session.amount_total,p_currency:session.currency}):await db.rpc("confirm_stripe_reservation",{p_session:session.id,p_payment_intent:detail.intentId,p_charge:detail.chargeId,p_transfer:detail.transferId,p_amount:session.amount_total,p_currency:session.currency});
    if(result.error)throw new Error(result.error.message);
   }else if(event.type==="checkout.session.expired"){
    const session=event.data.object as Stripe.Checkout.Session;const result=await db.rpc("expire_stripe_hold",{p_session:session.id,p_status:"expired"});if(result.error)throw new Error(result.error.message);

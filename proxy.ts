@@ -33,7 +33,8 @@ export async function proxy(request:NextRequest){
  if(path==="/auth"&&!request.nextUrl.searchParams.has("error"))return NextResponse.redirect(new URL(destination,request.url));
  if(path.startsWith("/admin")&&role!=="admin")return NextResponse.redirect(new URL(destination,request.url));
  if(path.startsWith("/business")&&role!=="business"&&role!=="admin")return NextResponse.redirect(new URL(destination,request.url));
- if(role==="business"&&!profile.onboarding_complete&&path!=="/business/onboarding")return NextResponse.redirect(new URL("/business/onboarding",request.url));
+ const requiresCompletedBusiness=path==="/business"||(path.startsWith("/business/")&&path!=="/business/onboarding");
+ if(role==="business"&&!profile.onboarding_complete&&requiresCompletedBusiness)return NextResponse.redirect(new URL("/business/onboarding",request.url));
  if((path==="/dashboard"||path.startsWith("/driver/")||path==="/saved")&&role!=="driver")return NextResponse.redirect(new URL(destination,request.url));
  return response;
 }

@@ -37,4 +37,6 @@ export const seedLots: Lot[] = raw.map((r, i) => ({
   instructions: "Enter from the lane, follow Vacante signs, and park in any space marked for visitor use.",
   privateInstructions: r[10] ? "Your permit includes a temporary gate access code: 4821#. Do not share it." : "Display your digital permit if requested.",
   hours: "Weekdays 5:30 PM–8:30 AM · Weekends all day",
+  operatingHours:[0,6].map(weekday=>({weekday,opensAt:"",closesAt:"",isClosed:true})).concat([1,2,3,4,5].map(weekday=>({weekday,opensAt:"09:00",closesAt:"17:00",isClosed:false}))).sort((a,b)=>a.weekday-b.weekday),
+  accessibleSpaces:r[11]?1:0,heightRestriction:"2.1 m",vehicleRestrictions:"Standard passenger vehicles",parkingRules:"Park only in designated Vacante visitor areas. No vehicle storage, repairs, or blocking access lanes.",availabilityKnown:true,
 }));
