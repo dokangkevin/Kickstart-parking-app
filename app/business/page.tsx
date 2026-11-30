@@ -92,24 +92,20 @@ export default function Business() {
   const stripeTransactions = transactions.filter(
     (t) => t.provider === "stripe_test",
   );
-  const collected = stripeTransactions
-    .filter((t) => t.status === "succeeded" && t.type === "payment")
-    .reduce((s, t) => s + t.amountCents, 0);
-  const refunds = Math.abs(
-    stripeTransactions
-      .filter((t) => t.type === "refund" && t.status === "succeeded")
-      .reduce((s, t) => s + t.amountCents, 0),
-  );
+  // Recorded, verified movements only: payments, balances and extensions add; refunds are negative rows.
+  const isPaid = (t: (typeof stripeTransactions)[number]) =>
+    t.status === "succeeded" && (t.type === "payment" || t.type === "adjustment");
+  const isRefund = (t: (typeof stripeTransactions)[number]) =>
+    t.status === "succeeded" && t.type === "refund";
+  const collected = stripeTransactions.filter(isPaid).reduce((s, t) => s + t.amountCents, 0);
+  const refunds = Math.abs(stripeTransactions.filter(isRefund).reduce((s, t) => s + t.amountCents, 0));
   const outstanding = activeReservations.reduce(
     (s, r) => s + (r.remainingCents || 0),
     0,
   );
-  const collectedCommission = stripeTransactions
-    .filter((t) => t.status === "succeeded" && t.type === "payment")
-    .reduce((s, t) => s + (t.commissionCents || 0), 0);
-  const collectedEarnings = stripeTransactions
-    .filter((t) => t.status === "succeeded" && t.type === "payment")
-    .reduce((s, t) => s + (t.businessEarningsCents || 0), 0);
+  const recorded = stripeTransactions.filter((t) => isPaid(t) || isRefund(t));
+  const collectedCommission = recorded.reduce((s, t) => s + (t.commissionCents || 0), 0);
+  const collectedEarnings = recorded.reduce((s, t) => s + (t.businessEarningsCents || 0), 0);
   const chart =
     dataMode === "demo"
       ? demoChart
@@ -121,15 +117,12 @@ export default function Business() {
           end.setDate(end.getDate() + 1);
           return {
             day: date.toLocaleDateString("en-CA", { weekday: "short" }),
-            revenue: activeReservations
-              .filter((r) => {
-                const created = new Date(r.createdAt);
+            revenue: recorded
+              .filter((t) => {
+                const created = new Date(t.createdAt);
                 return created >= date && created < end;
               })
-              .reduce(
-                (sum, r) => sum + (r.businessEarningsCents ?? 0) / 100,
-                0,
-              ),
+              .reduce((sum, t) => sum + (t.businessEarningsCents ?? 0) / 100, 0),
           };
         });
   useEffect(() => {
@@ -338,23 +331,23 @@ export default function Business() {
             <CircleDollarSign />
             Gross revenue
           </span>
-          <strong>CA${gross.toFixed(2)}</strong>
-          <small>confirmed marketplace bookings</small>
+          <strong>CA${(dataMode === "supabase" ? collected / 100 : gross).toFixed(2)}</strong>
+          <small>{dataMode === "supabase" ? "collected via Stripe test payments" : "confirmed marketplace bookings"}</small>
         </article>
         <article>
           <span>
             <TrendingUp />
             Your earnings
           </span>
-          <strong>CA${earnings.toFixed(2)}</strong>
-          <small>after {commission}% commission</small>
+          <strong>CA${(dataMode === "supabase" ? collectedEarnings / 100 : earnings).toFixed(2)}</strong>
+          <small>{dataMode === "supabase" ? "net of commission and refunds" : `after ${commission}% commission`}</small>
         </article>
       </div>
       <div className="dashboard-columns">
         <section className="dash-section chart-card">
           <div className="dash-section-head">
             <div>
-              <span className="eyebrow">Recorded reservations</span>
+              <span className="eyebrow">Recorded transactions</span>
               <h2>Revenue this week</h2>
             </div>
             <strong>CA${weekRevenue.toFixed(2)}</strong>
@@ -460,8 +453,8 @@ export default function Business() {
             <span>Net allocation</span>
             <strong>CA${(collectedEarnings / 100).toFixed(2)}</strong>
             <small>
-              CA${(collectedCommission / 100).toFixed(2)} gross platform
-              commission
+              CA${(collectedCommission / 100).toFixed(2)} platform
+              commission after refunds
             </small>
           </article>
         </div>

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { getAppBaseUrl, getStripe } from "@/lib/stripe";
+import { getAppBaseUrl, getServiceSupabase, getStripe } from "@/lib/stripe";
+import { sessionExpiryFor } from "@/lib/stripe-webhook";
 
 export const runtime="nodejs";
 
@@ -11,7 +12,10 @@ export async function POST(request:Request){
   if(!user)return NextResponse.json({error:"Sign in before starting checkout."},{status:401});
   const body=await request.json();const paymentMode=body.paymentMode==="deposit"?"deposit":"full";
   const idempotencyKey=String(body.idempotencyKey||crypto.randomUUID());
-  const {data:hold,error}=await supabase.rpc("create_stripe_reservation_hold",{p_lot:body.lotId,p_vehicle:body.vehicleId,p_start:body.start,p_end:body.end,p_payment_mode:paymentMode,p_idempotency_key:idempotencyKey});
+  const createHold=(key:string)=>supabase.rpc("create_stripe_reservation_hold",{p_lot:body.lotId,p_vehicle:body.vehicleId,p_start:body.start,p_end:body.end,p_payment_mode:paymentMode,p_idempotency_key:key});
+  let {data:hold,error}=await createHold(idempotencyKey);
+  // The client key is deterministic per selection; a dead (expired/failed) hold must not block a fresh attempt.
+  if(error?.message.includes("no longer active"))({data:hold,error}=await createHold(`${idempotencyKey}-${crypto.randomUUID()}`));
   if(error||!hold)return NextResponse.json({error:error?.message||"Reservation hold could not be created."},{status:409});
   const stripe=getStripe();const base=getAppBaseUrl(request);const commission=Math.round(Number(hold.payment_amount_cents)*Number(hold.commission_bps)/10000);
   const session=await stripe.checkout.sessions.create({
@@ -21,8 +25,9 @@ export async function POST(request:Request){
    metadata:{vacante_hold_id:String(hold.id),payment_kind:"initial",payment_mode:paymentMode},
    success_url:`${base}/payments/success?session_id={CHECKOUT_SESSION_ID}`,
    cancel_url:`${base}/parking/${hold.lot_id}?start=${encodeURIComponent(hold.starts_at)}&end=${encodeURIComponent(hold.ends_at)}&checkout=cancelled`,
-   expires_at:Math.floor(Date.now()/1000)+30*60
+   expires_at:sessionExpiryFor(hold.created_at)
   },{idempotencyKey:`checkout-${hold.id}`});
+  await getServiceSupabase().rpc("extend_hold_to_session_expiry",{p_hold:hold.id,p_session_expires:new Date(sessionExpiryFor(hold.created_at)*1000).toISOString()});
   const attached=await supabase.rpc("attach_stripe_checkout",{p_hold:hold.id,p_session:session.id});
   if(attached.error)throw new Error(attached.error.message);
   return NextResponse.json({url:session.url,sessionId:session.id});

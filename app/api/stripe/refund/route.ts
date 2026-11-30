@@ -20,6 +20,7 @@ export async function POST(request:Request){
   for(const payment of payments.data||[]){
    if(remainingRefund<=0)break;const refundable=Math.min(remainingRefund,Number(payment.amount_cents));if(!payment.stripe_charge_id)throw new Error("A collected payment is missing its Stripe charge reference.");
    const refund=await stripe.refunds.create({charge:payment.stripe_charge_id,amount:refundable,reverse_transfer:true,refund_application_fee:true,metadata:{vacante_reservation_id:reservation.data.id}},{idempotencyKey:`cancel-${reservation.data.id}-${payment.id}`});
+   if(refund.status==="failed"||refund.status==="canceled")throw new Error("Stripe refund failed; the reservation was not cancelled. Reconciliation is required.");
    const commission=Math.round(refundable*Number(payment.commission_bps)/10000);const inserted=await service.from("stripe_transactions").insert({reservation_id:reservation.data.id,hold_id:payment.hold_id,driver_id:payment.driver_id,business_id:payment.business_id,kind:"refund",status:refund.status||"succeeded",amount_cents:-refundable,currency:"cad",commission_bps:payment.commission_bps,platform_commission_cents:-commission,business_earnings_cents:-(refundable-commission),stripe_refund_id:refund.id,stripe_charge_id:payment.stripe_charge_id,environment:"test"});
    if(inserted.error&&inserted.error.code!=="23505")throw new Error(inserted.error.message);remainingRefund-=refundable;
   }
