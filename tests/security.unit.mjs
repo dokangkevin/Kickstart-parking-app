@@ -24,3 +24,12 @@ test("Stripe stays in sandbox mode", () => {
   const s = read("lib/stripe.ts");
   assert.match(s, /sk_test_/); assert.match(read("app/api/stripe/webhook/route.ts"), /livemode/);
 });
+
+test("parking photographs: Supabase host allowed for next/image and unpublished photos stay restricted", () => {
+  assert.match(read("next.config.ts"), /NEXT_PUBLIC_SUPABASE_URL/);
+  const sql = read("supabase/migrations/202611290015_parking_photo_storage_policy.sql");
+  assert.match(sql, /drop policy if exists "public reads parking photos"/);
+  assert.match(sql, /status='published'/);
+  assert.doesNotMatch(sql, /business-verification/.source ? /create policy[^;]*business-verification/ : /x^/);
+  assert.match(read("components/safe-image.tsx"), /onError/);
+});

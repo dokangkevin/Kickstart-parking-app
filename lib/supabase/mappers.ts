@@ -16,7 +16,7 @@ export function mapLot(row: Row, ownerBusinessIds: Set<string>): Lot {
   const photos = Array.isArray(row.parking_photos) ? row.parking_photos as Row[] : [];
   const ordered = [...photos].sort((a,b)=>number(a.display_order)-number(b.display_order));
   const paths = ordered.map(photo=>string(photo.public_url)).filter(Boolean);
-  const image = paths[0] || "/parking/entrance.jpg";
+  const image = paths[0] || "";
   const operatingHours=(Array.isArray(row.operating_hours)?row.operating_hours as Row[]:[]).map(hour=>({weekday:number(hour.weekday),opensAt:string(hour.opens_at),closesAt:string(hour.closes_at),isClosed:boolean(hour.is_closed)})).sort((a,b)=>a.weekday-b.weekday);
   const day=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
   const hours=operatingHours.length?operatingHours.map(hour=>`${day[hour.weekday]} ${hour.isClosed?"closed":`${hour.opensAt.slice(0,5)}–${hour.closesAt.slice(0,5)}`}`).join(" · "):"No business-hour schedule has been provided.";
