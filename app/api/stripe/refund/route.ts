@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { sendPendingNotificationEmails } from "@/lib/email-dispatch";
 import { getServiceSupabase, getStripe } from "@/lib/stripe";
 
 export const runtime="nodejs";
@@ -26,6 +27,7 @@ export async function POST(request:Request){
   }
   const updated=await service.from("reservations").update({status:"cancelled",refunded_cents:totalRefund,payment_status:totalRefund>0?totalRefund===paid?"refunded":"partially_refunded":"cancelled_deposit_forfeited"}).eq("id",reservation.data.id);
   if(updated.error)throw new Error(`Stripe refund succeeded but database reconciliation is required: ${updated.error.message}`);
+  await sendPendingNotificationEmails();
   return NextResponse.json({refundedCents:totalRefund,depositForfeitedCents:early?0:Number(reservation.data.deposit_cents)});
  }catch(error){return NextResponse.json({error:error instanceof Error?error.message:"Stripe cancellation failed."},{status:500})}
 }

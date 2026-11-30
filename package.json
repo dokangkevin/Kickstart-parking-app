@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint .",
     "test": "playwright test",
-    "test:unit": "node --test tests/pricing.unit.mjs tests/stripe.unit.mjs"
+    "test:unit": "node --test tests/pricing.unit.mjs tests/stripe.unit.mjs tests/notifications.unit.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.8.0",

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { sendPendingNotificationEmails } from "@/lib/email-dispatch";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function GET(_:Request,{params}:{params:Promise<{id:string}>}){
@@ -14,5 +15,5 @@ export async function GET(_:Request,{params}:{params:Promise<{id:string}>}){
 export async function PATCH(request:Request,{params}:{params:Promise<{id:string}>}){
  const supabase=await getSupabaseServerClient();const {data:isAdmin}=await supabase.rpc("is_admin");if(!isAdmin)return NextResponse.json({error:"Forbidden"},{status:403});const {id}=await params;const body=await request.json();
  const result=body.documentId?await supabase.rpc("review_business_document",{p_document:body.documentId,p_status:body.status,p_explanation:body.explanation||null}):await supabase.rpc("review_business_listing",{p_lot:id,p_decision:body.decision,p_explanation:body.explanation||null});
- if(result.error)return NextResponse.json({error:result.error.message},{status:409});return NextResponse.json({ok:true});
+ if(result.error)return NextResponse.json({error:result.error.message},{status:409});await sendPendingNotificationEmails();return NextResponse.json({ok:true});
 }

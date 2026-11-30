@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { getServiceSupabase, getStripe, getWebhookSecret } from "@/lib/stripe";
+import { sendPendingNotificationEmails } from "@/lib/email-dispatch";
 import { processWebhookEvent, revenueSplit, type ConfirmKind, type Deps, type PaymentDetail, type WebhookEvent } from "@/lib/stripe-webhook";
 
 export const runtime="nodejs";
@@ -84,6 +85,7 @@ export async function POST(request:Request){
  catch(error){return NextResponse.json({error:error instanceof Error?error.message:"Invalid webhook."},{status:400})}
  try{
   const result=await processWebhookEvent(event as unknown as WebhookEvent,buildDeps(getServiceSupabase()));
+  if(result.status===200)await sendPendingNotificationEmails();
   return NextResponse.json(result.body,{status:result.status});
  }catch(error){return NextResponse.json({error:error instanceof Error?error.message:"Webhook processing failed."},{status:500})}
 }
