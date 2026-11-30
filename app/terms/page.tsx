@@ -1,1 +1,2 @@
-export default function Terms(){return <main className="legal"><h1>Terms of service</h1><p>This hackathon prototype uses fictional demonstration inventory and simulated payments. It is not a live parking service.</p></main>}
+import { dataMode } from "@/lib/data-mode";
+export default function Terms(){return <main className="legal"><h1>Terms of service</h1><p>{dataMode==="demo"?"Demonstration mode uses fictional inventory and browser-local accounts.":"Vacante connected mode uses shared marketplace records and authenticated accounts."} Payments remain simulated in every mode; no real financial transaction is processed.</p></main>}

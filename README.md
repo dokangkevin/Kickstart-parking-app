@@ -1,8 +1,15 @@
 # Vacante
 
-Vacante is a two-sided marketplace for unused commercial parking in Vancouver. This hackathon prototype includes public search, a simulated booking flow, shared browser-persistent demo state, business operations, administrator approval, support reports, and guarded AI pricing.
+Vacante is a Vancouver marketplace for commercial parking that becomes rentable outside a business’s operating hours. It has two deliberately separate data modes:
 
-## Quick start
+- `demo`: browser-local fictional accounts and data for demonstrations and automated tests.
+- `supabase`: shared PostgreSQL, Supabase Auth, Realtime, and Storage. It never falls back to demo records when configuration or connectivity fails.
+
+The interactive MapLibre/OpenFreeMap map and simulated-payment architecture work in both modes. No real financial transaction or card data is accepted.
+
+## Demo-mode setup
+
+Requirements: Node.js 20+ and npm.
 
 ```bash
 cp .env.example .env.local
@@ -10,50 +17,123 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`. No credentials are required for demo mode. Use the **Demo** role switch in the header or the role entry buttons:
+Keep `NEXT_PUBLIC_DATA_MODE=demo`, then open `http://localhost:3000`. Demo state uses `localStorage`; uploaded demo files use IndexedDB. Map tiles require a network connection but no API key.
 
-- Driver: search, favorite, book, view permits, cancel, and submit reports.
-- Business: view reservations and earnings, onboard a lot, and recalculate pricing.
-- Admin: approve a submitted listing, update support reports, and change commission.
+## Supabase connected-mode setup
 
-Demo data is stored in browser `localStorage`, so changes are shared across roles in that browser. It is not a real multi-user database. Clear the `vacante-state` key to reset it.
+### 1. Create the project
 
-Uploaded demo images and private verification files use IndexedDB instead of base64 localStorage. They remain local to the current browser and are never presented as real cloud uploads.
+Create a project at [Supabase](https://supabase.com/dashboard). In **Project Settings → API**, copy:
 
-## External integrations
+- Project URL → `NEXT_PUBLIC_SUPABASE_URL`
+- Publishable key → `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 
-Copy `.env.example` to `.env.local` and add only the services you intend to use.
+The anon key is intentionally public and is constrained by row-level security. Do not put the service-role key in browser variables or source control. Vacante does not require it at runtime.
 
-### Mapbox
+Linking the repository with the Supabase CLI does not configure the Next.js runtime. These values must also be present in `.env.local` during local development and in the deployment platform’s environment settings.
 
-Set `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN` to render a real interactive Mapbox GL map with selectable price markers. Without a token, the UI clearly shows a configuration state and list search remains available.
+Generate a long random server-only value for `SIMULATED_PAYMENT_SECRET`. Use the same value for every application instance so simulated receipts can be verified consistently.
 
-### Gemini
-
-Set server-only `GEMINI_API_KEY` and optionally `GEMINI_MODEL`. The `/api/pricing` route sends structured pricing inputs to Gemini and validates its result against min/max prices and a 20% fluctuation guard. If the key is absent, the request fails, or output is invalid, it uses the deterministic fallback and labels the source. Keys are never sent to the browser.
-
-### Supabase
-
-Create a Supabase project, set the Supabase environment variables, then apply the migration and seed:
-
-```bash
-supabase db push
-supabase db seed
+```dotenv
+NEXT_PUBLIC_DATA_MODE=supabase
+NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+SIMULATED_PAYMENT_SECRET=YOUR_LONG_RANDOM_SERVER_SECRET
 ```
 
-The schema in `supabase/migrations` contains marketplace records, RLS foundations, indexes, currency-in-cents fields, and an atomic reservation function that locks the lot and checks peak concurrent occupancy. Private documents should use a private Storage bucket with short-lived signed URLs. The current UI runs in explicit demo mode; wiring the repository adapter to Supabase Auth and these tables is remaining connected-mode work.
+### 2. Apply the database and storage migrations
 
-### Future Auth0 authentication
+Install the Supabase CLI, authenticate, and link this checkout to the project:
 
-Authentication is isolated behind `lib/auth.ts`. Demo mode uses fictional identities; the future connected adapter is reserved for Auth0 Universal Login while Supabase remains the application database and storage layer. Auth0 is **not connected in this prototype**.
+```bash
+npx supabase login
+npx supabase link --project-ref YOUR_PROJECT_REF
+npx supabase db push --dry-run
+npx supabase db push
+```
 
-The planned integration targets `@auth0/nextjs-auth0` v4 and uses `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET`, `AUTH0_SECRET`, and `APP_BASE_URL`. Create an Auth0 **Regular Web Application**, configure `http://localhost:3000/auth/callback` as a local callback URL, and `http://localhost:3000` as a local logout URL. Add equivalent stable production URLs for Vercel; preview hosts may be inferred when their callbacks are explicitly allowed in Auth0.
+The project reference is shown in **Project Settings → General**. `db push` applies every file in `supabase/migrations`, including:
 
-In Auth0, create application roles/permissions for `driver`, `business`, and `admin`. Public signup may select only driver or business. Administrator roles must be assigned through trusted administrative tooling and validated server-side. Map the immutable Auth0 `sub` claim—not email—to `profiles.external_subject_id`; use a trusted server exchange to mint Supabase-compatible claims and continue enforcing row-level security. Authentication never implies business verification.
+- marketplace tables and indexes;
+- public listing reads and user/business/admin RLS;
+- public aggregate availability without exposing reservation identities;
+- atomic, row-locking reservation confirmation and cancellation functions;
+- immutable confirmed prices, idempotency, refunds, and simulated-payment ledger records;
+- Realtime publication for listings, reservations, reviews, favorites, photographs, and settings;
+- private `parking-photos` and `business-verification` Storage buckets with ownership policies; parking images use short-lived signed URLs for authorized marketplace visitors.
 
-When connected mode is implemented, install the Auth0 SDK, add its server client and Next.js proxy, change `NEXT_PUBLIC_AUTH_MODE` to `auth0`, and redirect sign-in, password reset, MFA, and account security actions to Universal Login. Never expose `AUTH0_CLIENT_SECRET` or `AUTH0_SECRET` to client code.
+Optional fictional event seed data can be loaded with:
 
-## Tests and production build
+```bash
+npx supabase db push --include-seed
+```
+
+Connected mode intentionally starts without fictional parking inventory. Create the first business/listing through the onboarding flow, then approve it with an administrator account.
+
+### 3. Configure authentication
+
+In **Authentication → URL Configuration** set:
+
+- Site URL: `http://localhost:3000`
+- Redirect URL: `http://localhost:3000/auth/callback`
+
+Add the corresponding production HTTPS URLs before deployment. Enable the Email provider and keep email confirmation enabled for production. Vacante uses Supabase email/password registration, verification, login, password recovery, session cookies, and logout.
+
+New users choose Driver or Business during registration; the choice is stored in the database profile and cannot be switched by the browser. Administrator accounts are never publicly selectable. To create the first administrator, sign up normally and then run this once in the Supabase SQL Editor using the trusted project-owner session:
+
+```sql
+update public.profiles set role = 'admin' where email = 'YOUR_ADMIN_EMAIL';
+```
+
+### 4. Start connected mode
+
+Restart the development server after changing environment variables:
+
+```bash
+npm run dev
+```
+
+If connected configuration is missing or a query is rejected, Vacante displays the Supabase error and keeps connected datasets empty. It does not silently load seed listings or browser reservations.
+
+## Connected functionality
+
+- Published parking listings and photographs are shared across devices.
+- Driver vehicles, favorites, reservations, support reports, reviews, and simulated transactions are scoped by the authenticated user.
+- Business owners see reservations and reviews only for their properties. Dashboard pricing changes persist to PostgreSQL.
+- Administrators approve listings, moderate reviews, manage reports, and update commission settings through RLS-protected operations.
+- Search availability comes from a security-definer aggregate function and refreshes through Realtime plus a 15-second safety poll.
+- Reservation confirmation verifies the HMAC-signed simulated receipt on the Next.js server and then calls `create_reservation_atomic` under the driver’s bearer identity. The function locks the lot, rechecks business hours/capacity, uses the authoritative database price/settings, and is idempotent.
+- Cancellation is atomic and writes any eligible simulated refund to the ledger.
+- Parking photographs upload to the private `parking-photos` bucket and are delivered through short-lived signed URLs after marketplace authorization. Verification documents upload to the private `business-verification` bucket and are readable only by their owner and administrators.
+
+## Map, geocoding, and routes
+
+The credential-free map uses MapLibre GL JS and OpenFreeMap’s Liberty style. Destination autocomplete is sent through the server-only `/api/geocode` adapter; the browser never receives provider credentials. It supports arbitrary addresses, streets, intersections, neighbourhoods, transit stations, businesses, and points of interest rather than a hardcoded list.
+
+Photon is the default because its OpenStreetMap search supports both addresses and places. The public demonstration service permits reasonable use but offers no availability guarantee, so production should configure a private Photon instance or another compatible endpoint:
+
+```dotenv
+GEOCODING_PROVIDER=photon
+PHOTON_BASE_URL=https://photon.komoot.io
+```
+
+The BC Address Geocoder is supported for high-quality British Columbia address and intersection matching. It does not provide the same breadth of restaurant, hotel, station, or landmark results, so use `hybrid` to combine it with Photon:
+
+```dotenv
+GEOCODING_PROVIDER=hybrid
+BC_GEOCODER_BASE_URL=https://geocoder.api.gov.bc.ca
+PHOTON_BASE_URL=https://YOUR_PRIVATE_PHOTON_HOST
+```
+
+The adapter applies a Metro Vancouver location bias, five-second timeout, per-instance request limit, ten-minute cache, result cap, and request cancellation. Recent selected destinations remain only in the user’s browser. Search URLs carry the selected latitude and longitude so map centring, destination markers, card distance sorting, and booking links preserve the exact result. Distances use the haversine formula across both latitude and longitude; displayed walking distance/time remains explicitly labelled as an estimate, not a live walking route.
+
+## Simulated payments
+
+`/api/payments/simulate` creates successful or declined signed receipts. `/api/payments/verify` validates them, while `/api/reservations/confirm` is the only connected-mode path that converts a valid receipt into a reservation. Deposits, full-upfront payments, commissions, earnings, refunds, and ledger amounts use integer cents. There are no card fields, Stripe calls, transfers, or real payouts.
+
+For future Stripe Connect, replace the provider implementation while preserving server-created intents, webhook verification, database idempotency, locked booking prices, and the atomic confirmation boundary.
+
+## Validation
 
 ```bash
 npm run lint
@@ -62,20 +142,130 @@ npx playwright install chromium
 npm test
 ```
 
-The Playwright suite covers public search, simulated booking, and private admin gating on desktop and mobile.
+Playwright defaults to demo mode so it is deterministic and does not modify a real project. Live connected-mode validation requires the environment values and applied migrations above. Use a separate Supabase development project for integration testing.
 
-## Deploy to Vercel
+## Deployment
 
-1. Import this repository into Vercel.
-2. Add environment variables in Project Settings.
-3. Keep `SUPABASE_SERVICE_ROLE_KEY` and `GEMINI_API_KEY` server-only.
-4. Deploy using the default `npm run build` command.
+Configure the same environment values in the deployment platform and add its HTTPS callback URL in Supabase Authentication. Keep `SIMULATED_PAYMENT_SECRET`, Gemini keys, and any future service-role/payment-provider keys server-only. Never prefix secrets with `NEXT_PUBLIC_`.
 
-## Architecture and limitations
+### Private launch and Vercel
 
-- Next.js App Router, TypeScript, responsive CSS, Lucide, Recharts, Mapbox GL, Supabase SQL, and Playwright.
-- Twenty-five explicitly fictional Vancouver listings with realistic coordinates, locally bundled AI-generated commercial-parking imagery, seeded demonstration reviews, and rolling reservation dates.
-- Simulated payment only; no card fields or real money collection.
-- Availability is decremented and released in demo state. The database function provides atomic capacity enforcement for connected mode; complete operating-hours and DST validation should be added to the transaction before production.
-- Real Supabase Storage upload, Auth0 tenant wiring, recurring reservation creation, Mapbox geocoding/directions, settlement jobs, notifications, and full Supabase repository wiring remain production work.
-- External services are not claimed as tested unless valid credentials are supplied locally.
+Migration `202611290006_private_launch.sql` defaults the shared project to `private`. In that mode, only an active Supabase profile with the `admin` role can pass the server middleware or the restrictive database and Storage policies. Authentication and the coming-soon page remain available so administrators can sign in.
+
+Before applying the migration, confirm at least one administrator exists in the Supabase SQL Editor:
+
+```sql
+select id,email,role,account_status from public.profiles where role='admin' and account_status='active';
+```
+
+If it returns no rows, register the administrator through the normal Supabase Auth page and assign the role from the trusted SQL Editor session:
+
+```sql
+update public.profiles
+set role='admin', account_status='active'
+where email='YOUR_ADMIN_EMAIL';
+```
+
+Then apply only pending migrations:
+
+```bash
+npx supabase migration list
+npx supabase db push --dry-run
+npx supabase db push
+```
+
+The administrator dashboard’s **Launch control** can switch between `private` and `public`; enabling public access requires browser confirmation. Payment status remains visibly simulated.
+
+Required Vercel production variables:
+
+```dotenv
+NEXT_PUBLIC_DATA_MODE=supabase
+NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+SIMULATED_PAYMENT_SECRET=YOUR_LONG_RANDOM_SERVER_SECRET
+GEOCODING_PROVIDER=photon
+PHOTON_BASE_URL=https://YOUR_PRODUCTION_PHOTON_HOST
+BC_GEOCODER_BASE_URL=https://geocoder.api.gov.bc.ca
+```
+
+`GEMINI_API_KEY` and `GEMINI_MODEL` remain optional. Configure `APP_BASE_URL` with the production HTTPS origin if the deployment uses it. `.env.local` is ignored by Git and must never be uploaded.
+
+After configuring Supabase Auth with `https://YOUR_DOMAIN/auth/callback`, prepare a Vercel deployment without publishing it:
+
+```bash
+npm run lint
+npm run build
+npx vercel link
+npx vercel env add NEXT_PUBLIC_DATA_MODE production
+npx vercel env add NEXT_PUBLIC_SUPABASE_URL production
+npx vercel env add NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY production
+npx vercel env add SIMULATED_PAYMENT_SECRET production
+npx vercel env add GEOCODING_PROVIDER production
+npx vercel env add PHOTON_BASE_URL production
+```
+
+Run `npx vercel --prod` only after explicit deployment authorization.
+
+## Stripe Connect test payments
+
+Connected mode uses Stripe-hosted Checkout and Connect destination charges. Live keys and live webhook events are rejected. Demo mode retains the simulated provider. The signed webhook, not the browser success redirect, atomically turns a capacity hold into a reservation.
+
+Apply the pending payment migration without resetting the project:
+
+```bash
+npx supabase migration list
+npx supabase db push --dry-run
+npx supabase db push
+```
+
+Migration `202611290007_stripe_test_payments.sql` adds test Connect account state, 30-minute capacity holds, an immutable Stripe transaction ledger, processed-webhook idempotency, financial RLS, and atomic confirmation functions.
+
+Add these server-only values to `.env.local` using an authorized Stripe test account and the Supabase project’s **Settings → API → service_role** key:
+
+```dotenv
+STRIPE_SECRET_KEY=sk_test_...
+STRIPE_WEBHOOK_SECRET=whsec_...
+SUPABASE_SERVICE_ROLE_KEY=...
+APP_BASE_URL=http://localhost:3000
+```
+
+Do not expose any of these through `NEXT_PUBLIC_`. Start the local webhook forwarder and copy its temporary `whsec_...` value into `STRIPE_WEBHOOK_SECRET`:
+
+```bash
+stripe login
+stripe listen --forward-to localhost:3000/api/stripe/webhook
+npm run dev
+```
+
+In a separate terminal, sign in as a business, open the business dashboard, and complete **Stripe test onboarding**. Stripe collects identity and banking test data on its hosted page; Vacante stores only the connected account identifier and capability status. Then use a driver account and Stripe’s documented test card `4242 4242 4242 4242` with a future expiry and any CVC. Confirm the reservation only after the webhook returns HTTP 200.
+
+Register the future deployed webhook as `https://YOUR_DOMAIN/api/stripe/webhook` for at least: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.expired`, `payment_intent.payment_failed`, `account.updated`, `charge.refunded`, `transfer.created`, `transfer.updated`, `payout.paid`, and `payout.failed`. Configure Connect events for connected accounts. Use the endpoint-specific signing secret in Vercel.
+
+Destination charges allocate the configured commission to Vacante and the remainder to the connected Stripe balance. A transfer is not displayed as a completed bank payout. Commitment deposits and remaining-balance Checkout sessions allocate the same configured percentage. Cancellation refunds reverse the associated test transfer and application fee. The financial treatment of a forfeited late-cancellation deposit beyond the existing retention rule remains a business-policy decision; it is recorded as retained rather than described as net profit.
+
+## Dynamic pricing
+
+`POST /api/pricing` now accepts only a lot identifier in connected mode, reads verified capacity and reservation demand server-side, constrains recommendations to the business minimum/maximum and a 20% change, caches results for 15 minutes, and persists approved values to `pricing_history` and `parking_lots`. Missing, limited, or invalid Gemini responses use a labeled deterministic fallback. No competitor prices or events are invented.
+
+Optional server-only configuration:
+
+```dotenv
+GEMINI_API_KEY=...
+GEMINI_MODEL=gemini-2.5-flash
+```
+
+For Vercel, link the project and add the server-only payment values without placing them in source control:
+
+```bash
+npx vercel link
+npx vercel env add STRIPE_SECRET_KEY production
+npx vercel env add STRIPE_WEBHOOK_SECRET production
+npx vercel env add SUPABASE_SERVICE_ROLE_KEY production
+npx vercel env add APP_BASE_URL production
+npx vercel env add GEMINI_API_KEY production
+npx vercel env add GEMINI_MODEL production
+npm run lint
+npm run build
+```
+
+Also add the existing `NEXT_PUBLIC_DATA_MODE`, Supabase public URL/publishable key, simulated-payment secret, Photon, and BC geocoder variables described above. Set `APP_BASE_URL` to the final HTTPS origin once Vercel assigns one, add `https://YOUR_DOMAIN/auth/callback` in Supabase Auth, and create the Stripe webhook only after the domain exists. Run `npx vercel --prod` and any Git commit/push commands only after explicit authorization.

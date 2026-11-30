@@ -1,1 +1,2 @@
-export default function Privacy(){return <main className="legal"><h1>Privacy policy</h1><p>Demo information remains in this browser. Connected-mode privacy terms will be provided before production launch.</p></main>}
+import { dataMode } from "@/lib/data-mode";
+export default function Privacy(){return <main className="legal"><h1>Privacy policy</h1><p>{dataMode==="demo"?"Demonstration information remains in this browser.":"Connected account and marketplace data is stored in Supabase and protected by row-level security. Recent destination searches remain only in this browser; Vacante does not persist search history to the database."}</p></main>}
