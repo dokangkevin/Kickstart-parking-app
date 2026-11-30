@@ -26,7 +26,7 @@ export async function GET(){
    db.from("profiles").select("id,email,first_name,last_name,role,account_status,created_at").neq("role","admin").order("created_at",{ascending:false}).limit(300),
    db.from("parking_lots").select("id,name,status,address,businesses(id,legal_name,public_name)").order("created_at",{ascending:false}).limit(300),
    db.from("reservations").select("id,reference,status,payment_status,starts_at,ends_at,gross_cents,remaining_cents,refunded_cents,created_at").order("created_at",{ascending:false}).limit(150),
-   db.from("support_reports").select("id,type,description,status,created_at,reporter_id,reservation_id,profiles!support_reports_reporter_id_fkey(email),support_messages(id,body,is_admin,created_at)").order("created_at",{ascending:false}).limit(100),
+   db.from("support_reports").select("id,type,description,status,created_at,reporter_id,reservation_id,profiles!reporter_id(email),support_messages(id,body,is_admin,created_at)").order("created_at",{ascending:false}).limit(100),
   ]);
   const error=txs.error||allRes.error||accounts.error||lots.error||reservations.error||support.error;if(error)return NextResponse.json({error:error.message},{status:500});
   return NextResponse.json({metrics:{drivers,businesses,pending,published,confirmed,completed,openSupport,...financialSummary(txs.data||[],allRes.data||[]),sandbox:true},accounts:accounts.data,lots:lots.data,reservations:reservations.data,support:support.data});

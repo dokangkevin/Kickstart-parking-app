@@ -5,6 +5,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 const cache = new Map<string, { receipt: PaymentReceipt; signature: string }>();
 
 export async function POST(request: Request) {
+  if (process.env.NEXT_PUBLIC_DATA_MODE === "supabase") return NextResponse.json({ error: "Simulated payments are disabled in connected mode." }, { status: 410 });
   const body = await request.json().catch(() => ({}));
   const amountCents = Number(body.amountCents);
   const idempotencyKey = String(body.idempotencyKey || "");
