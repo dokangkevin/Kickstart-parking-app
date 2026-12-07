@@ -297,5 +297,5 @@ npx supabase migration list
 npx supabase db push --dry-run
 npx supabase db push
 ```
-## Team: Celline Louise Agusalim, Cindy(Hsin-yu) Chang ,Kevin Akita Kang
+Team: Celline Louise Agusalim, Cindy(Hsin-yu) Chang ,Kevin Akita Kang
 
